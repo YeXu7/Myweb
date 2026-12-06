@@ -1,14 +1,19 @@
 import { readingJourney } from './readingJourney'
 
+export const readingExitDistance = (height: number, end: number) => Math.min(Math.max(1, height) * readingJourney.exitScreens, end / 3)
+
 /** Native scroll positions stay anchored; shared monotone slopes remove speed
  * jumps without overshooting the reading window or adding a settling timer. */
-export function createReadingMotion(height: number, end: number, windowHeight: number, firstTravel: number, totalTravel: number, clearanceTravel = 0) {
+export function createReadingMotion(height: number, end: number, windowHeight: number, firstTravel: number, totalTravel: number, exitTravel = Math.max(0, windowHeight) * .95) {
   end = Math.max(1, end)
-  height = Math.min(Math.max(1, height), end / 2)
+  const viewportHeight = Math.max(1, height)
+  const firstEnd = Math.min(viewportHeight, end / 2)
+  // Short tracks bring the continuation forward without shortening the exit.
+  const exitDistance = readingExitDistance(viewportHeight, end)
   totalTravel = Math.max(0, totalTravel)
   firstTravel = Math.min(totalTravel, Math.max(0, firstTravel))
-  const positions = [0, height, end - height * readingJourney.exitScreens, end]
-  const distances = [0, firstTravel, totalTravel, Math.max(totalTravel + Math.max(0, windowHeight) * .95, clearanceTravel)]
+  const positions = [0, firstEnd, end - exitDistance, end]
+  const distances = [0, firstTravel, totalTravel, totalTravel + exitTravel]
   const spans = positions.slice(1).map((position, i) => position - positions[i])
   const secants = spans.map((span, i) => (distances[i + 1] - distances[i]) / span)
   // Weighted harmonic means preserve monotonicity even for very short paragraphs.

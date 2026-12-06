@@ -2,14 +2,16 @@ import { readingJourney } from './readingJourney'
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value))
 const smooth = (value: number) => { const t = clamp(value); return t * t * (3 - 2 * t) }
-const imageWidth = 2191, imageHeight = 718
+export const originalGardenSize = { width: 2191, height: 718 }
+export const cleanGardenSize = { width: 2188, height: 718 }
 const originalAspect = 1672 / 941
 // Approximate original-artwork region measured within the supplied bg3 panorama.
 const reference = { left: 6, top: 0, width: originalAspect * 640, height: 640 }
 export type BackgroundCrop = { x: number; y: number; width: number; height: number }
 
 /** Stateless native-scroll framing, shared by texture sampling and the CSS fallback. */
-export function backgroundFrame(width: number, height: number, scroll: number, projectStart: number, reduced: boolean, timelineHeight = height, clearAbout = false, aboutBlurStart = projectStart) {
+export function backgroundFrame(width: number, height: number, scroll: number, projectStart: number, reduced: boolean, timelineHeight = height, clearAbout = false, aboutBlurStart = projectStart, image = originalGardenSize) {
+  const imageWidth = Math.max(1, image.width), imageHeight = Math.max(1, image.height)
   width = Math.max(1, width); height = Math.max(1, height)
   timelineHeight = Math.max(1, timelineHeight)
   const aspect = width / height

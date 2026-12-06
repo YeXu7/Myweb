@@ -1,30 +1,117 @@
-import { useEffect, useId, type RefObject } from 'react'
+import { useEffect, useId, useLayoutEffect, type RefObject } from 'react'
 import { createReadingDefocus, readingPointer } from '../garden/readingDefocus'
-import { createReadingMotion } from '../garden/readingMotion'
+import { createReadingMotion, readingExitDistance } from '../garden/readingMotion'
 import { readingJourney } from '../garden/readingJourney'
-import { homeExitPosition, aboutLeadScreens } from '../garden/aboutJourney'
-import { profileReadingContinuation, profileReadingState } from '../garden/profileReading'
+import { homeExitPosition } from '../garden/aboutJourney'
+import {
+  readingArc, decayVelocity, readingEcho, unprojectReadingPoint,
+  readingPerspective, readingVelocityLimit, readingVelocitySettleMs,
+} from './heroReadingEffects'
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value))
 
-/** One native scroll drives the two-screen reading track and the garden's slower travel. */
-export function useHeroReading(heroRef: RefObject<HTMLElement | null>) {
+function startHeroReveal(hero: HTMLElement, shell: HTMLElement) {
+  const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+  const initialScroll = shell.scrollTop
+  if (initialScroll >= 24 || motion?.matches) return
+
+  const readingWindow = hero.querySelector<HTMLElement>('[data-reading-window]')!
+  const lines = [...readingWindow.querySelectorAll<HTMLElement>('.garden-intro__reveal')]
+  if (!lines.length) return
+  const readySelector = '[data-webgl-ready="true"]'
+  let fontsReady = !document.fonts
+  let active = true
+  let timer = 0
+  let visibleLines: HTMLElement[] = []
+
+  const finish = () => {
+    if (!active) return
+    active = false
+    window.clearTimeout(timer)
+    observer.disconnect()
+    shell.removeEventListener('scroll', onScroll)
+    motion?.removeEventListener('change', onMotionChange)
+    hero.removeAttribute('data-hero-reveal')
+    hero.style.removeProperty('--hero-reveal-duration')
+    for (const line of visibleLines) {
+      line.removeAttribute('data-hero-reveal-line')
+      line.style.removeProperty('--hero-reveal-delay')
+    }
+  }
+  const onScroll = () => { if (shell.scrollTop > 8) finish() }
+  const onMotionChange = () => { if (motion?.matches) finish() }
+
+  const begin = () => {
+    if (motion?.matches || (shell.scrollTop > 8 && shell.scrollTop !== initialScroll)) {
+      finish()
+      return
+    }
+    const bounds = readingWindow.getBoundingClientRect()
+    visibleLines = lines.filter(line => {
+      const rect = line.parentElement!.getBoundingClientRect()
+      return rect.bottom > Math.max(0, bounds.top) && rect.top < Math.min(window.innerHeight, bounds.bottom)
+    })
+    if (!visibleLines.length) {
+      finish()
+      return
+    }
+    const stagger = 150
+    const lineDuration = 900
+    const duration = lineDuration + (visibleLines.length - 1) * stagger
+    hero.style.setProperty('--hero-reveal-duration', `${lineDuration}ms`)
+    visibleLines.forEach((line, index) => {
+      line.setAttribute('data-hero-reveal-line', '')
+      line.style.setProperty('--hero-reveal-delay', `${index * stagger}ms`)
+    })
+    hero.dataset.heroReveal = 'writing'
+    timer = window.setTimeout(finish, duration)
+  }
+  const buffer = () => {
+    if (!active || hero.dataset.heroReveal !== 'waiting') return
+    window.clearTimeout(timer)
+    observer.disconnect()
+    hero.dataset.heroReveal = 'buffering'
+    timer = window.setTimeout(begin, 240)
+  }
+  const checkReady = () => {
+    if (fontsReady && shell.querySelector(readySelector)) buffer()
+  }
+  const observer = new MutationObserver(checkReady)
+
+  hero.dataset.heroReveal = 'waiting'
+  observer.observe(shell, { subtree: true, attributes: true, attributeFilter: ['data-webgl-ready'] })
+  shell.addEventListener('scroll', onScroll, { passive: true })
+  motion?.addEventListener('change', onMotionChange)
+  timer = window.setTimeout(buffer, 600)
+  document.fonts?.ready.then(() => {
+    if (!active) return
+    fontsReady = true
+    checkReady()
+  })
+  checkReady()
+  return finish
+}
+
+/** One native scroll drives the reading track and the garden's slower travel. */
+export function useHeroReading(heroRef: RefObject<HTMLElement | null>, language?: string) {
   const filterPrefix = useId().replace(/[^a-zA-Z0-9_-]/g, '')
+  useLayoutEffect(() => {
+    const hero = heroRef.current
+    const shell = hero?.closest<HTMLElement>('.site-shell')
+    if (hero && shell) return startHeroReveal(hero, shell)
+  }, [heroRef])
   useEffect(() => {
     const hero = heroRef.current
     const shell = hero?.closest<HTMLElement>('.site-shell')
     if (!hero || !shell) return
     const stage = hero.querySelector<HTMLElement>('.garden-intro__stage')!
-    // Fade the inner stamp so the existing outer entrance animation can stay unchanged.
-    const stamp = stage.querySelector<HTMLElement>('.garden-intro__stamp > span')
     const windowEl = hero.querySelector<HTMLElement>('[data-reading-window]')!
     const track = hero.querySelector<HTMLElement>('[data-reading-track]')!
+    const card = track.querySelector<HTMLElement>('[data-reading-card]')
+    const quietZone = hero.querySelector<HTMLElement>('.hero__quiet-zone')
+    const profileEntry = stage.querySelector<HTMLButtonElement>('.profile-entry')
     const projects = shell.querySelector<HTMLElement>('#projects')
     const continuation = track.querySelector<HTMLElement>('[data-reading-continuation]')
-    const card = track.querySelector<HTMLElement>('[data-reading-card]')
-    // Keep the backdrop outside the masked text window so it samples the garden.
-    const profileGlass = stage.querySelector<HTMLElement>('[data-profile-glass]')
-    let glassX = 0, glassY = 0, clipTop = 0, clipBottom = 0
     const about = shell.querySelector<HTMLElement>('#about[data-about-chapter]')
     const continuationSlot = shell.querySelector<HTMLElement>('.reading-continuation')
     const aboutContent = about?.querySelector<HTMLElement>('[data-about-content]')
@@ -33,7 +120,6 @@ export function useHeroReading(heroRef: RefObject<HTMLElement | null>) {
       const top = target ? target.getBoundingClientRect().top - shell.getBoundingClientRect().top + shell.scrollTop : height * readingJourney.totalScreens
       return about ? homeExitPosition(top, height) : top
     }
-    let cardTop = 0, cardHeight = 0, clearanceTravel = 0
     const lines = Array.from(track.querySelectorAll<HTMLElement>('[data-reading-line]'))
     const defocus = createReadingDefocus(filterPrefix, lines.length)
     hero.append(defocus.svg)
@@ -47,10 +133,31 @@ export function useHeroReading(heroRef: RefObject<HTMLElement | null>) {
     let firstTravel = 0
     let totalTravel = 0
     let centers: number[] = []
-    let travelAt = createReadingMotion(height, end, windowHeight, firstTravel, totalTravel, clearanceTravel)
+    let cardCenter = 0
+    let travelAt = createReadingMotion(height, end, windowHeight, firstTravel, totalTravel)
     let lineBounds: { left: number; top: number; width: number; height: number }[] = []
     let trackOrigin = 0, lastTranslation = 0
     let pointer: { x: number; y: number; envelopeAt: number; from: number; releasing: boolean } | null = null
+    let windowBounds = { left: 0, top: 0, width: 1, height: 1 }
+    let tilt = { x: 0, y: 0 }, gaze: { x: number; y: number } | null = null
+    let effectAt = performance.now(), scrollAt = -Infinity, lastScroll = shell.scrollTop
+    let velocity = 0
+    const setCardInteractive = (interactive: boolean) => {
+      card?.toggleAttribute('inert', !interactive)
+    }
+    const clearEffects = () => {
+      velocity = 0; gaze = null; tilt = { x: 0, y: 0 }
+      windowEl.style.removeProperty('transform')
+      card?.style.removeProperty('transform')
+      lines.forEach(line => { line.style.removeProperty('transform'); line.style.removeProperty('text-shadow') })
+    }
+    const localPoint = (point: { x: number; y: number }, index: number, translation: number) => {
+      const bounds = lineBounds[index]
+      const position = (centers[index] + translation) / windowHeight
+      return unprojectReadingPoint(point, windowBounds,
+        { ...bounds, top: trackOrigin + bounds.top + translation },
+        readingArc(position), tilt)
+    }
     const filterStyles: (string | undefined)[] = []
 
     const envelopePower = (now: number) => {
@@ -87,15 +194,18 @@ export function useHeroReading(heroRef: RefObject<HTMLElement | null>) {
       // actual intro layer is hidden. Both directions are atomic before paint.
       if (!complete) publish()
       stage.style.visibility = complete ? 'hidden' : 'visible'
-      if (complete) publish()
+      if (complete) { setCardInteractive(false); publish() }
       return complete
     }
     const paint = () => {
       frame = 0
       const complete = syncVisibility()
       const scroll = Math.max(0, shell.scrollTop)
-      // Read the last line in the clear centre, then let it pass through the top gutter.
-      const leaving = clamp((scroll - (end - height * readingJourney.exitScreens)) / (height * readingJourney.exitScreens))
+      if (quietZone) {
+        const remaining = complete ? 0 : clamp((end - scroll) / (.28 * height))
+        const opacity = String(remaining * remaining * (3 - 2 * remaining))
+        if (quietZone.style.opacity !== opacity) quietZone.style.opacity = opacity
+      }
       const translation = -travelAt(scroll)
       lastTranslation = Number(translation.toFixed(2))
       const now = performance.now()
@@ -103,32 +213,44 @@ export function useHeroReading(heroRef: RefObject<HTMLElement | null>) {
       const transform = `translate3d(0, ${translation.toFixed(2)}px, 0)`
       if (track.style.transform !== transform) track.style.transform = transform
       if (stage.style.opacity !== '1') stage.style.opacity = '1'
-      if (stamp && stamp.style.opacity !== String(1 - leaving)) stamp.style.opacity = String(1 - leaving)
+      const dt = Math.max(0, now - effectAt)
+      effectAt = now
+      const speed = decayVelocity(velocity, now - scrollAt)
+      // Stop aiming on scroll; only a fresh resting pointer move can re-arm gaze.
+      const target = gaze && now - scrollAt >= readingVelocitySettleMs
+        ? { x: gaze.y * -1.5, y: gaze.x * 2.2 } : { x: 0, y: 0 }
+      const blend = 1 - Math.exp(-dt / 260)
+      tilt.x += (target.x - tilt.x) * blend
+      tilt.y += (target.y - tilt.y) * blend
+      if (Math.abs(tilt.x - target.x) < .001) tilt.x = target.x
+      if (Math.abs(tilt.y - target.y) < .001) tilt.y = target.y
+      if (reducedMotion?.matches || complete) clearEffects()
+      else windowEl.style.transform = tilt.x || tilt.y ? `rotateY(${tilt.y}deg) rotateX(${tilt.x}deg)` : ''
+      if (complete) return
       if (card) {
-        const state = profileReadingState(cardTop + translation, cardHeight, windowHeight, complete)
-        card.inert = !state.interactive
-        card.setAttribute('aria-hidden', String(!state.interactive))
-        windowEl.dataset.cardReading = String(state.present)
-        if (profileGlass) {
-          const y = glassY + translation
-          const glassVisible = !complete && y < clipBottom && y + cardHeight > clipTop
-          profileGlass.hidden = !glassVisible
-          if (glassVisible) {
-            profileGlass.style.transform = `translate3d(${glassX}px, ${y}px, 0)`
-            profileGlass.style.clipPath = `inset(${Math.max(0, clipTop - y)}px 0 ${Math.max(0, y + cardHeight - clipBottom)}px 0)`
-          }
+        const position = (cardCenter + translation) / windowHeight
+        setCardInteractive(position >= .14 && position <= .84)
+        if (!reducedMotion?.matches) {
+          const arc = readingArc(position)
+          const curvature = `perspective(${readingPerspective}px) translate3d(0, 0, ${arc.depth * .55}px) rotateX(${arc.angle * .55}deg)`
+          if (card.style.transform !== curvature) card.style.transform = curvature
         }
       }
-      if (complete) return
+      const shadow = reducedMotion?.matches ? '' : readingEcho(speed)
       lines.forEach((line, index) => {
-        const position = (centers[index] + translation) / windowHeight
+        const position = (centers[index] + lastTranslation) / windowHeight
+        const arc = readingArc(position)
+        const curvature = reducedMotion?.matches ? ''
+          : `perspective(${readingPerspective}px) translate3d(0, 0, ${arc.depth}px) rotateX(${arc.angle}deg)`
+        if (line.style.transform !== curvature) line.style.transform = curvature
+        if (line.style.textShadow !== shadow) line.style.textShadow = shadow
         // Let the type soften into the outer gutter before the spatial mask fades it.
         // Smoothstep keeps the clear/soft boundary free of a sudden change in slope.
         const edge = clamp(Math.max((0.18 - position) / 0.275, (position - 0.78) / 0.36))
         const softness = edge * edge * (3 - 2 * edge)
         const bounds = lineBounds[index]
-        const localX = pointer && bounds ? pointer.x - bounds.left : 0
-        const localY = pointer && bounds ? pointer.y - (trackOrigin + bounds.top + translation) : 0
+        const local = pointer && bounds ? localPoint(pointer, index, lastTranslation) : { x: 0, y: 0 }
+        const localX = local.x, localY = local.y
         const dx = bounds ? Math.max(0, -localX, localX - bounds.width) : Infinity
         const dy = bounds ? Math.max(0, -localY, localY - bounds.height) : Infinity
         // A shared screen-space ellipse can soften multiple nearby clear lines.
@@ -145,12 +267,18 @@ export function useHeroReading(heroRef: RefObject<HTMLElement | null>) {
         }
         if (filterStyles[index] !== filter) { line.style.filter = filter; filterStyles[index] = filter }
       })
-      if (pointer && (pointer.releasing || now < pointer.envelopeAt + readingPointer.attackMs)) schedule()
+      if ((pointer && (pointer.releasing || now < pointer.envelopeAt + readingPointer.attackMs))
+        || (!reducedMotion?.matches && (speed !== 0 || tilt.x !== target.x || tilt.y !== target.y))) schedule()
 
     }
-    const schedule = () => { if (!frame && !disposed && !document.hidden) frame = requestAnimationFrame(paint) }
+    const schedule = () => {
+      if (!frame && !disposed && !document.hidden) {
+        effectAt = performance.now()
+        frame = requestAnimationFrame(paint)
+      }
+    }
     const handleVisibility = () => {
-      if (document.hidden) { pointer = null; cancelAnimationFrame(frame); frame = 0 }
+      if (document.hidden) { pointer = null; clearEffects(); cancelAnimationFrame(frame); frame = 0 }
       else schedule()
     }
     const measure = () => {
@@ -158,6 +286,12 @@ export function useHeroReading(heroRef: RefObject<HTMLElement | null>) {
       const previousEnd = end
       height = Math.max(shell.clientHeight || window.innerHeight, 1)
       end = readingEnd()
+      // Measure layout, never the bounds enlarged/shortened by the visual transforms.
+      windowEl.style.removeProperty('transform')
+      card?.style.removeProperty('transform')
+      lines.forEach(line => line.style.removeProperty('transform'))
+      const measuredWindow = windowEl.getBoundingClientRect()
+      windowBounds = { left: measuredWindow.left, top: measuredWindow.top, width: measuredWindow.width, height: measuredWindow.height }
       const trackTop = track.getBoundingClientRect().top
       trackOrigin = trackTop - lastTranslation
       lineBounds = lines.map(line => {
@@ -166,35 +300,20 @@ export function useHeroReading(heroRef: RefObject<HTMLElement | null>) {
       })
       centers = lineBounds.map(rect => rect.top + rect.height / 2)
       // The blur gutters are visual overflow, not extra reading or scroll distance.
-      windowHeight = Math.max(Math.round(parseFloat(window.getComputedStyle(windowEl).height)), 1)
-      totalTravel = Math.max(0, (centers.at(-1) ?? 0) - windowHeight * 0.6)
+      const windowStyle = window.getComputedStyle(windowEl)
+      windowHeight = parseFloat(windowStyle.height) || measuredWindow.height || 1
+      const cardBounds = card?.getBoundingClientRect()
+      cardCenter = cardBounds ? cardBounds.top - trackTop + cardBounds.height / 2 : 0
+      totalTravel = cardBounds ? Math.max(0, cardCenter - windowHeight * .5)
+        : Math.max(0, (centers.at(-1) ?? 0) - windowHeight * .6)
       const continuationTop = continuation ? continuation.getBoundingClientRect().top - trackTop : totalTravel
-      firstTravel = Math.min(totalTravel, Math.max(0, continuationTop - windowHeight * 0.12))
-      if (card) {
-        const bounds = card.getBoundingClientRect()
-        cardTop = bounds.top - trackTop
-        cardHeight = bounds.height
-        clearanceTravel = cardTop + cardHeight + (parseFloat(window.getComputedStyle(windowEl).paddingTop) || 0) + 1
-        if (profileGlass) {
-          const stageBounds = stage.getBoundingClientRect()
-          const windowBounds = windowEl.getBoundingClientRect()
-          glassX = bounds.left - stageBounds.left
-          glassY = bounds.top - lastTranslation - stageBounds.top
-          clipTop = windowBounds.top - stageBounds.top
-          clipBottom = windowBounds.bottom - stageBounds.top
-          profileGlass.style.width = `${bounds.width}px`
-          profileGlass.style.height = `${bounds.height}px`
-        }
-        // The profile is now the final item: reserve a centred reading position
-        // before its full bottom edge travels out of the mask.
-        totalTravel = Math.max(totalTravel, cardTop + cardHeight / 2 - windowHeight / 2)
-        if (continuationSlot && cardHeight > 0) {
-          const budget = `${profileReadingContinuation(height, firstTravel, totalTravel) + (about ? height * aboutLeadScreens : 0)}px`
-          if (shell.style.getPropertyValue('--reading-continuation-height') !== budget) shell.style.setProperty('--reading-continuation-height', budget)
-          end = readingEnd()
-        }
-      }
-      travelAt = createReadingMotion(height, end, windowHeight, firstTravel, totalTravel, clearanceTravel)
+      firstTravel = Math.min(totalTravel, Math.max(0, continuationTop - windowHeight * .12))
+      // Clear the full card, including the upper mask shoulder on short screens.
+      const topPadding = parseFloat(windowStyle.paddingTop) || 0
+      const exitTravel = cardBounds
+        ? Math.max(windowHeight * .95, windowHeight * .5 + cardBounds.height / 2 + topPadding + 20)
+        : undefined
+      travelAt = createReadingMotion(height, end, windowHeight, firstTravel, totalTravel, exitTravel)
       const nextProjectsTop = projects ? projects.getBoundingClientRect().top - shell.getBoundingClientRect().top + shell.scrollTop : end
       const geometryChanged = Math.abs(end - previousEnd) > .5 || Math.abs(nextProjectsTop - measuredProjectsTop) > .5
       measuredProjectsTop = nextProjectsTop
@@ -214,15 +333,21 @@ export function useHeroReading(heroRef: RefObject<HTMLElement | null>) {
     const handlePointer = (event: PointerEvent) => {
       if (disposed || document.hidden || reducedMotion?.matches || event.pointerType === 'touch' || event.buttons) return
       const next = { x: event.clientX, y: event.clientY }
+      const now = performance.now()
+      const inside = next.x >= windowBounds.left && next.x <= windowBounds.left + windowBounds.width
+        && next.y >= windowBounds.top && next.y <= windowBounds.top + windowBounds.height
+      gaze = inside && now - scrollAt >= readingVelocitySettleMs ? {
+        x: clamp((next.x - windowBounds.left) / windowBounds.width) * 2 - 1,
+        y: clamp((next.y - windowBounds.top) / windowBounds.height) * 2 - 1,
+      } : null
       const nearClearText = lineBounds.some((bounds, index) => {
-        const top = trackOrigin + bounds.top + lastTranslation
         const position = (centers[index] + lastTranslation) / windowHeight
-        const dx = Math.max(0, bounds.left - next.x, next.x - bounds.left - bounds.width)
-        const dy = Math.max(0, top - next.y, next.y - top - bounds.height)
+        const local = localPoint(next, index, lastTranslation)
+        const dx = Math.max(0, -local.x, local.x - bounds.width)
+        const dy = Math.max(0, -local.y, local.y - bounds.height)
         return (dx / readingPointer.radiusX) ** 2 + (dy / readingPointer.radiusY) ** 2 < 1
           && position >= .18 && position <= .78
       })
-      const now = performance.now()
       if (nearClearText) {
         const power = samplePointer(now)
         if (pointer) {
@@ -233,26 +358,34 @@ export function useHeroReading(heroRef: RefObject<HTMLElement | null>) {
       schedule()
     }
 
-    const leavePointer = () => { releasePointer(performance.now()); schedule() }
+    const leavePointer = () => { gaze = null; releasePointer(performance.now()); schedule() }
     const handleScroll = () => {
+      const now = performance.now(), delta = shell.scrollTop - lastScroll
+      if (delta !== 0) {
+        const elapsed = Math.max(16, Math.min(32, now - scrollAt))
+        const sampled = Math.max(-readingVelocityLimit, Math.min(readingVelocityLimit, delta / elapsed))
+        velocity = decayVelocity(velocity, now - scrollAt) * .35 + sampled * .65
+        scrollAt = now; lastScroll = shell.scrollTop
+        gaze = null
+      }
       pointer = null
       syncVisibility()
       schedule()
     }
     const focusProfile = () => {
-      if (!card) return
-      const target = Math.max(0, cardTop - (windowHeight - cardHeight) / 2)
-      let low = 0, high = end
-      for (let i = 0; i < 24; i++) {
-        const mid = (low + high) / 2
-        if (travelAt(mid) < target) low = mid
-        else high = mid
-      }
-      shell.scrollTop = (low + high) / 2
-      cancelAnimationFrame(frame); frame = 0; paint()
-      card.querySelector<HTMLElement>('button, a')?.focus({ preventScroll: true })
+      const control = card?.querySelector<HTMLElement>('button')
+      if (!control) return
+      const top = end - readingExitDistance(height, end)
+      if (typeof shell.scrollTo === 'function') shell.scrollTo({ top, behavior: 'instant' })
+      else shell.scrollTop = top
+      lastScroll = shell.scrollTop
+      pointer = null
+      clearEffects()
+      cancelAnimationFrame(frame)
+      paint()
+      control.focus({ preventScroll: true })
     }
-    hero.addEventListener('profilefocusrequest', focusProfile)
+    profileEntry?.addEventListener('click', focusProfile)
     shell.addEventListener('scroll', handleScroll, { passive: true })
     window.addEventListener('pointermove', handlePointer, { passive: true })
     document.addEventListener('pointerleave', leavePointer)
@@ -267,15 +400,18 @@ export function useHeroReading(heroRef: RefObject<HTMLElement | null>) {
       cancelAnimationFrame(frame)
       observer?.disconnect()
       shell.removeEventListener('scroll', handleScroll)
+      profileEntry?.removeEventListener('click', focusProfile)
       window.removeEventListener('pointermove', handlePointer)
       document.removeEventListener('pointerleave', leavePointer)
       window.removeEventListener('blur', leavePointer)
       document.removeEventListener('visibilitychange', handleVisibility)
       window.removeEventListener('resize', measure)
       reducedMotion?.removeEventListener('change', schedule)
-      hero.removeEventListener('profilefocusrequest', focusProfile)
+      clearEffects()
+      setCardInteractive(false)
+      quietZone?.style.removeProperty('opacity')
       defocus.svg.remove()
       lines.forEach(line => line.style.removeProperty('filter'))
     }
-  }, [heroRef, filterPrefix])
+  }, [heroRef, filterPrefix, language])
 }

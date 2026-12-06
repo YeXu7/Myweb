@@ -14,27 +14,38 @@ export function useAboutReadingBoundary(ref: RefObject<HTMLElement | null>) {
       const stop = Math.max(0, shell.scrollTop - rootTop + boundary)
       root.style.setProperty('--about-exit-stop', `${stop}px`)
     }
-    const schedule = () => { if (!frame) frame = requestAnimationFrame(paint) }
+    const cancelFrame = () => {
+      cancelAnimationFrame(frame)
+      frame = 0
+    }
+    const schedule = () => { if (!frame && !document.hidden) frame = requestAnimationFrame(paint) }
     const measure = () => {
+      cancelFrame()
       const shellTop = shell.getBoundingClientRect().top
       rootTop = root.getBoundingClientRect().top - shellTop + shell.scrollTop
       boundary = (nav?.getBoundingClientRect().bottom ?? shellTop + 64) - shellTop + 32
-      paint()
+      if (!document.hidden) paint()
+    }
+    const handleVisibility = () => {
+      if (document.hidden) cancelFrame()
+      else measure()
     }
     measure()
     shell.addEventListener('scroll', schedule, { passive: true })
     shell.addEventListener('readinggeometrychange', measure)
     window.addEventListener('resize', measure)
+    document.addEventListener('visibilitychange', handleVisibility)
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
     observer?.observe(shell); observer?.observe(root)
     if (nav) observer?.observe(nav)
     const home = shell.querySelector<HTMLElement>('#top')
     if (home) observer?.observe(home)
     return () => {
-      cancelAnimationFrame(frame)
+      cancelFrame()
       shell.removeEventListener('scroll', schedule)
       shell.removeEventListener('readinggeometrychange', measure)
       window.removeEventListener('resize', measure)
+      document.removeEventListener('visibilitychange', handleVisibility)
       observer?.disconnect()
       root.style.removeProperty('--about-exit-stop')
     }

@@ -1,5 +1,8 @@
-/** Leave room for About to enter the lower viewport after the reading mask clears. */
-export const aboutLeadScreens = .45
+/** Keep the Home reading budget fixed while making room for water and the About reveal. */
+export const aboutEntryScreens = .36
+export const aboutWaterScreens = .18
+export const aboutLeadScreens = aboutWaterScreens + aboutEntryScreens
+export const aboutTransitionExtensionScreens = aboutLeadScreens - .06
 export const homeExitPosition = (aboutTop: number, height: number) => Math.max(0, aboutTop - Math.max(1, height) * aboutLeadScreens)
 
 export function chapterAt(scroll: number, homeEnd: number, projectsTop: number) {

@@ -6,7 +6,7 @@
   font-display: swap;
 }
 
-/* The reading layer stays in the native shell scroll chain, including contacts. */
+/* The reading layer stays in the native shell scroll chain. */
 .site-shell.reading-shell { scroll-snap-type: none; overflow-anchor: none; }
 .site-shell.reading-shell > .reading-continuation {
   height: calc(100svh + var(--reading-continuation-height));
@@ -25,17 +25,32 @@
 }
 .reading-shell[data-home-complete='true'] > .garden-intro { visibility: hidden; }
 .garden-intro .garden-intro__stage { position: absolute; inset: 0; pointer-events: none; }
-.garden-intro .garden-intro__stamp {
+.garden-intro .profile-entry {
   position: absolute;
   left: 9vw;
-  top: calc(35svh - 64px);
-  margin: 0;
-  max-width: calc(91vw - 24px);
-  text-transform: none;
-  font: 300 .68rem/1.5 'DM Mono', monospace;
-  letter-spacing: .12em;
+  top: max(64px, calc(35svh - 56px));
+  z-index: 1;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
-.garden-intro .garden-intro__stamp > span { letter-spacing: .12em; line-height: 1.5; }
+
+.garden-intro .profile-entry:focus-visible {
+  width: auto;
+  height: auto;
+  padding: 8px 12px;
+  clip-path: none;
+  background: #0c1412;
+  color: #f5f6f2;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  outline: 2px solid #8be8e5;
+  outline-offset: 3px;
+  pointer-events: auto;
+}
 
 .garden-intro .garden-intro__window {
   position: absolute;
@@ -46,8 +61,12 @@
   height: 10.5em;
   box-sizing: content-box;
   padding-block: 1em 1.5em;
+  padding-inline: 24px;
   margin-block: -1em -1.5em;
+  margin-inline: -24px;
   overflow: hidden;
+  perspective: 420px;
+  perspective-origin: 28% 50%;
   color: #e5e5da;
   font-family: 'IM Fell English', Georgia, serif;
   font-size: clamp(28px, 2.4vw, 38px);
@@ -66,12 +85,13 @@
     rgb(0 0 0 / 0.844) 78.25%, rgb(0 0 0 / 0.5) 85.5%,
     rgb(0 0 0 / 0.156) 92.75%, transparent);
 }
+.garden-intro :is([data-reading-line], [data-reading-card]) { transform-origin: 28% 50%; }
+.garden-intro [data-reading-card]:not([inert]) .profile-card { pointer-events: auto; }
 .garden-intro .garden-intro__paragraph { margin: 0 0 1.5em; font: inherit; letter-spacing: 0; }
 .garden-intro .garden-intro__paragraph:last-child { margin-bottom: 0; }
 .garden-intro .garden-intro__line { display: block; width: max-content; white-space: nowrap; }
 
 @media (max-width: 800px) {
-  .garden-intro .garden-intro__stamp { left: 24px; top: calc(30svh - 82px); max-width: calc(100% - 48px); }
   .garden-intro .garden-intro__line { width: auto; max-width: 100%; white-space: normal; }
   .garden-intro p.garden-intro__paragraph { font-size: .86em; }
   .garden-intro .garden-intro__window {
@@ -90,28 +110,35 @@
     font-size: clamp(20px, 3.8svh, 28px);
     line-height: 1.35;
   }
-  .garden-intro .garden-intro__stamp { top: calc(28svh - 70px); }
   .garden-intro .garden-intro__paragraph { margin-bottom: 0.8em; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .site-shell.reading-shell { scroll-behavior: auto; }
+  .garden-intro .garden-intro__window { perspective: none; transform: none !important; }
+  .garden-intro :is([data-reading-line], [data-reading-card]) { transform: none !important; text-shadow: none !important; }
 }
 
-/* Contacts need a fully clear reading band; typography keeps its line defocus. */
-.garden-intro__window[data-card-reading='true'] {
-  mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent);
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent);
-}
-.profile-entry { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; pointer-events: none; }
-.profile-entry:focus-visible {
-  left: 9vw; top: 18svh; width: auto; height: auto; clip-path: none; padding: 10px 14px;
-  border: 1px solid #c4d1c6; background: #071510; color: #f3f2ed; pointer-events: auto;
-}
 @media (max-height: 600px) {
   .garden-intro .garden-intro__window { top: 23svh; max-height: 70svh; }
-  .garden-intro .garden-intro__stamp { top: calc(23svh - 60px); }
 }
 
 /* Focused project dialogs retain their existing background isolation. */
 .reading-shell:has(.paper-gallery[data-focus='true']) .about-experience { visibility: hidden; pointer-events: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .garden-intro__reveal { display: block; }
+
+  .garden-intro:is([data-hero-reveal='waiting'], [data-hero-reveal='buffering']) .garden-intro__reveal {
+    opacity: 0;
+  }
+
+  .garden-intro[data-hero-reveal='writing'] [data-hero-reveal-line] {
+    animation: hero-write-line var(--hero-reveal-duration) cubic-bezier(0.22, 1, 0.36, 1) var(--hero-reveal-delay) backwards;
+  }
+}
+
+@keyframes hero-write-line {
+  from { opacity: 0; clip-path: inset(-.35em 100% -.35em -.2em); }
+  to { opacity: 1; clip-path: inset(-.35em -.2em -.35em -.2em); }
+}

@@ -1,6 +1,6 @@
 export const heroContent = {
   en: {
-    intro: ['I’m Yulia Xu,', 'a UI/UX designer', 'with 3 years of experience.'],
+    intro: ["Hi, I'm Yulia :)", 'a UI/UX designer', 'with 3 years of experience.'],
     practice: [],
     eyebrow: 'YULIA XU · UI/UX DESIGNER · 2026',
     greeting: "Hi, I’m",

@@ -1,4 +1,6 @@
-const continuationScreens = 1
+import { aboutTransitionExtensionScreens } from './aboutJourney'
+
+const continuationScreens = .85 + aboutTransitionExtensionScreens
 
 /** Shared native-scroll dimensions; the gallery still measures its real start. */
 export const readingJourney = {

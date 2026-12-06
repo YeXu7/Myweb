@@ -1,0 +1,258 @@
+{
+  "process": "Deterministic alpha component cleanup and crop; unchanged RGB; lossless WebP. Keep components >=32 alpha>8 pixels; expand mask 3px to preserve antialias; 12px crop padding. Originals unchanged.",
+  "assets": [
+    {
+      "source": "/Users/lei/Desktop/网站素材集/叶子2.png",
+      "sourceSha256": "f8c95eedd9ec6b001d469dc3b491769bcaeecd2abae0d971c362c423aed5f656",
+      "file": "leaf-2.webp",
+      "sha256": "dad6d06b8bade36d75383b8dcac3fe18fa589c51d2cc9746187cdd0ebefab456",
+      "sourceSize": [
+        1254,
+        1254
+      ],
+      "cropBox": [
+        226,
+        453,
+        1041,
+        798
+      ],
+      "size": [
+        815,
+        345
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "removedAlphaPixelsAbove8": 13,
+      "bytes": 255726
+    },
+    {
+      "source": "/Users/lei/Desktop/网站素材集/叶子3.png",
+      "sourceSha256": "5350f338ab2fd8e4485515c1839c6de9e078b874411fa39b691190526f63c61e",
+      "file": "leaf-3.webp",
+      "sha256": "2a8ac08be70ada9eba7c51a27403a1d63e6e174b2312ea142a414cc9e4520e2b",
+      "sourceSize": [
+        1254,
+        1254
+      ],
+      "cropBox": [
+        191,
+        513,
+        1055,
+        809
+      ],
+      "size": [
+        864,
+        296
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "removedAlphaPixelsAbove8": 6,
+      "bytes": 228314
+    },
+    {
+      "source": "/Users/lei/Desktop/网站素材集/叶子4.png",
+      "sourceSha256": "dcb1215613e63e053267053d528afbbc25f4cf369847c789fb9186766c82d075",
+      "file": "leaf-4.webp",
+      "sha256": "effaa219dd86c7ac37e3cffd6da9ab5fc6e992c8f51b8775faf7fef955c3c789",
+      "sourceSize": [
+        1254,
+        1254
+      ],
+      "cropBox": [
+        266,
+        239,
+        1010,
+        962
+      ],
+      "size": [
+        744,
+        723
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "removedAlphaPixelsAbove8": 7,
+      "bytes": 370612
+    },
+    {
+      "source": "/Users/lei/Desktop/网站素材集/花朵1.png",
+      "sourceSha256": "73c4eaa7bd1f35af57479849ac663420051b9db5eedf97aa7a9af217fd5ad9d5",
+      "file": "flower-1.webp",
+      "sha256": "ed642d25dfc5566cbcdc3a6f77eabbdb3297dc1dcf92ffda1264efbabc38996b",
+      "sourceSize": [
+        1254,
+        1254
+      ],
+      "cropBox": [
+        296,
+        313,
+        980,
+        914
+      ],
+      "size": [
+        684,
+        601
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "removedAlphaPixelsAbove8": 1,
+      "bytes": 311324
+    },
+    {
+      "source": "/Users/lei/Desktop/网站素材集/花朵5.png",
+      "sourceSha256": "a3dcf4e6a2c03f8cfa3798f24218784185de75607307f0075f61d0efc40a768b",
+      "file": "flower-5.webp",
+      "sha256": "9717dfb182567a653956c872c5666b504d610cedfa781972fbffe2e339a9efbe",
+      "sourceSize": [
+        1254,
+        1254
+      ],
+      "cropBox": [
+        188,
+        372,
+        1082,
+        899
+      ],
+      "size": [
+        894,
+        527
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "removedAlphaPixelsAbove8": 3,
+      "bytes": 333056
+    },
+    {
+      "source": "/Users/lei/Desktop/个人网站/output/imagegen/bg3-water-clean-v2.png",
+      "sourceSha256": "a758138c5c7d02e5bca116fc57b912788211f034b01cb0bfe82b8f8c35ddb0a9",
+      "file": "water-clean.webp",
+      "sha256": "707b07cfe59d4ecd25050a0dc1c18844eca73104a5885a641bd3912fe84e60e9",
+      "sourceSize": [
+        2188,
+        718
+      ],
+      "size": [
+        2188,
+        718
+      ],
+      "cropBox": [
+        0,
+        0,
+        2188,
+        718
+      ],
+      "bytes": 1755140
+    },
+    {
+      "source": "/Users/lei/Desktop/树前景/树2.png",
+      "sourceSha256": "3dc7a7e4ac4d283839d4a6c17f89d36160cbf7761987ba2b24e01d7dee079b2b",
+      "file": "canopy-top-right.webp",
+      "sha256": "fe5936956ed22d2f60ac0056dc8efd77846a0aae62fa7699faee516e5350108d",
+      "sourceSize": [
+        1536,
+        1024
+      ],
+      "cropBox": [
+        512,
+        0,
+        1536,
+        656
+      ],
+      "size": [
+        1024,
+        656
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "bytes": 503454
+    },
+    {
+      "source": "/Users/lei/Desktop/树前景/树6.png",
+      "sourceSha256": "1582d20d7b9c77c7e7ac9de5e65b622f6490f49884d4ab5690a4edb96041d916",
+      "file": "canopy-bottom-left.webp",
+      "sha256": "29719f67de5280b9e2f1f58a0aa445304e40b4cf908004c4c0b4e0a0c06833e9",
+      "sourceSize": [
+        1536,
+        1024
+      ],
+      "cropBox": [
+        0,
+        466,
+        697,
+        1024
+      ],
+      "size": [
+        697,
+        558
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "bytes": 262576
+    },
+    {
+      "source": "/Users/lei/Desktop/树前景/树1.png",
+      "sourceSha256": "a06d094a682d652cd4be8069d00de3ec61dfba9b6ddccfd4ea508be13073d4f5",
+      "file": "canopy-top-right-deep.webp",
+      "sha256": "222bdfba5d81366757980a80802598926ee52d51f1fd2baac35088ef38780cc4",
+      "sourceSize": [
+        1536,
+        1024
+      ],
+      "cropBox": [
+        524,
+        0,
+        1536,
+        620
+      ],
+      "size": [
+        1012,
+        620
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "removedAlphaPixelsAbove8": 19,
+      "bytes": 539456
+    },
+    {
+      "source": "/Users/lei/.gemini/antigravity/brain/0fa5712c-4a64-441f-af23-a382e54a73d8/.user_uploaded/media_1796556632291_f79214d8.png",
+      "sourceSha256": "f06a4428f1d4f46b45a2fb18ae3c29df44a7813d34c59c5deba39981bd0d60b7",
+      "file": "flower-sakura.webp",
+      "sha256": "4f2d6d660769fa5502153858e57606303d36dfa0f9749a9b6020f8d8621dd206",
+      "sourceSize": [
+        1024,
+        1024
+      ],
+      "cropBox": [
+        162,
+        183,
+        872,
+        871
+      ],
+      "size": [
+        710,
+        688
+      ],
+      "pivot": [
+        0.5,
+        0.5
+      ],
+      "removedAlphaPixelsAbove8": 0,
+      "bytes": 366854
+    }
+  ]
+}

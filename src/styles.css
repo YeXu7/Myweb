@@ -2036,3 +2036,5 @@ body,
     gap: 1.8rem;
   }
 }
+
+@view-transition { navigation: auto; }

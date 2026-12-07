@@ -120,7 +120,7 @@ export function DigitalGardenScene() {
     shell?.addEventListener('scroll', scheduleFraming, { passive: true })
     document.addEventListener('visibilitychange', handleVisibility)
     motionQuery.addEventListener('change', syncMotion)
-    // 在 window 上监听：移动到 DOM 文字上方时仍持续追踪，让 quiet mode 平滑消退而非冻结
+    // 在 window 上监听，经过文字时也能持续更新背景水波。
     window.addEventListener('pointermove', handlePointerMove)
     document.addEventListener('pointerleave', handlePointerLeave)
     window.addEventListener('resize', handleResize)

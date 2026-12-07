@@ -48,7 +48,7 @@ const waterFieldShader = /* glsl */ `
   float safeZone(vec2 uv) {
     vec2 d = (uv - vec2(0.25, 0.50)) / vec2(0.40, 0.30);
     float ellipse = length(d);
-    return mix(0.20, 1.0, smoothstep(0.40, 1.20, ellipse));
+    return mix(0.85, 1.0, smoothstep(0.40, 1.20, ellipse));
   }
 
   vec2 gardenWarp(vec2 uv, vec2 screenUv, float motion, float safe, float sideWeight,
@@ -68,10 +68,10 @@ const waterFieldShader = /* glsl */ `
     magnetic = field * uPointerPower * safe * motion;
     vec2 direction = normalize(pointerDelta + vec2(0.0001));
     // 向指针轻微下陷（凹陷），不做切向旋转
-    vec2 magneticWarp = direction * -0.013 * magnetic;
+    vec2 magneticWarp = direction * -0.020 * magnetic;
 
     vec2 targetDelta = uPointerTarget - uPointer;
-    magneticWarp += targetDelta * field * 0.03 * safe * motion;
+    magneticWarp += targetDelta * field * 0.045 * safe * motion;
 
     // One filtered lookup replaces the per-pixel segment loop. The persistent
     // wake moves the image, mosaic and film together.

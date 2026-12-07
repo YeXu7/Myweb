@@ -18,8 +18,72 @@ export const paperVertex = /* glsl */ `
   }
 `
 
+const paperNoise = /* glsl */ `
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)) + uSeed) * 43758.5453); }
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+    return mix(mix(hash(i), hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
+  }
+`
+
+const silkLightShader = /* glsl */ `
+  float silkFbm(vec2 p) {
+    float v = 0.0, a = 0.52;
+    mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+    for (int i = 0; i < 4; i++) {
+      v += a * noise(p);
+      p = rot * p * 1.95;
+      a *= 0.5;
+    }
+    return v;
+  }
+  float silkRibbon(vec2 p, float t, float phase) {
+    vec2 q = vec2(
+      silkFbm(p * 1.15 + vec2(t * 0.16, -t * 0.11) + phase),
+      silkFbm(p * 1.15 + vec2(-t * 0.13, t * 0.15) + phase + 4.2)
+    );
+    vec2 r = p + (q - 0.5) * 1.45;
+    float d = abs(sin(r.x * 2.2 - r.y * 1.65 + t * 0.42 + phase));
+    float bloom = smoothstep(0.32, 0.86, silkFbm(r * 0.85 - vec2(t * 0.18, t * 0.12) + phase));
+    return exp(-d * 1.95) * (0.45 + 0.55 * bloom) + exp(-d * 4.4) * bloom * 0.88;
+  }
+  float silkEnergy(vec2 p, float t, float phase) {
+    float mainBand = silkRibbon(p, t, phase);
+    mat2 crossAngle = mat2(0.94, -0.34, 0.34, 0.94);
+    float crossBand = silkRibbon(crossAngle * p * 0.72 + vec2(1.8, -0.7), -t * 0.75, phase + 2.4);
+    return mainBand + crossBand * 0.48;
+  }
+  vec3 silkColor(float energy) {
+    vec3 inkTeal = vec3(0.08, 0.28, 0.26);
+    vec3 iceTeal = vec3(0.36, 0.70, 0.67);
+    vec3 moonWhite = vec3(0.88, 0.97, 0.95);
+    vec3 teal = mix(inkTeal, iceTeal, smoothstep(0.20, 0.75, energy));
+    return mix(teal, moonWhite, smoothstep(0.65, 1.15, energy)) * smoothstep(0.08, 0.80, energy);
+  }
+`
+
+export const silkBackgroundFragment = /* glsl */ `
+  precision highp float;
+  uniform vec2 uResolution;
+  uniform float uTime;
+  const float uSeed = 1.0;
+  ${paperNoise}
+  ${silkLightShader}
+  void main() {
+    vec2 uv = gl_FragCoord.xy / uResolution;
+    vec2 centered = uv - 0.5;
+    vec2 p = centered * (uResolution / uResolution.y) * 2.15;
+    float feather = 1.0 - smoothstep(0.22, 0.93, length(centered * vec2(1.25, 1.4)));
+    vec3 light = silkColor(silkEnergy(p, uTime, uSeed)) * feather;
+    // Premultiplied output keeps the unlit canvas transparent over the garden.
+    gl_FragColor = vec4(light, max(light.r, max(light.g, light.b)));
+  }
+`
+
 export const paperFragment = /* glsl */ `
   uniform sampler2D uMap;
+  uniform float uTime;
+  uniform float uSilkStrength;
   uniform vec2 uSize;
   uniform float uOpacity;
   uniform float uBrightness;
@@ -29,11 +93,8 @@ export const paperFragment = /* glsl */ `
   uniform float uSeed;
   varying vec2 vUv;
   varying float vShade;
-  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7)) + uSeed) * 43758.5453); }
-  float noise(vec2 p) {
-    vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
-    return mix(mix(hash(i), hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);
-  }
+  ${paperNoise}
+  ${silkLightShader}
   void main() {
     vec2 p = vUv * uSize;
     // Stable paper-space contours: broad irregularity + small fibres, never time noise.
@@ -50,6 +111,16 @@ export const paperFragment = /* glsl */ `
     }
     vec2 imageUv = clamp((p-vec2(3.0))/(uSize-vec2(6.0)), 0.0, 1.0);
     vec3 color = texture2D(uMap, imageUv).rgb;
+    if (uSilkStrength > 0.001) {
+      vec2 centered = vUv - .5;
+      vec2 offset = fract(uSeed * vec2(.173, .317)) * 2.0;
+      vec2 lightUv = centered * vec2(3.2, 2.1) + offset;
+      float radius = length(centered * vec2(2.0, 2.15));
+      float feather = 1.0 - smoothstep(.27, 1.0, radius);
+      float energy = silkEnergy(lightUv, uTime, uSeed);
+      vec3 light = vec3(0.92, 0.96, 0.95) * (smoothstep(0.08, 1.15, energy) * feather * uSilkStrength);
+      color += sRGBTransferEOTF(vec4(light, 1.0)).rgb;
+    }
     float grain = noise(p * 2.4) - .5;
     float fibre = noise(p * vec2(.32, 5.0)) - .5;
     color *= vShade + grain * .024 + fibre * .012;

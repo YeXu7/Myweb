@@ -6,7 +6,13 @@ import { updatePaperHitGeometry, projectedPaperBounds, pickPaperSurface } from '
 import { paperVertex, paperFragment, screenVertex, focusFragment } from './paperGalleryShaders'
 
 /** Paper-only render targets keep selective focus independent of the existing garden. */
-export function createPaperGalleryScene(host: HTMLElement, images: readonly string[], requestPaint: () => void) {
+export function createPaperGalleryScene(
+  host: HTMLElement,
+  images: readonly string[],
+  requestPaint: () => void,
+  // Kept for callers of the previous canvas-based API.
+  _causticsCanvas?: HTMLCanvasElement,
+) {
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true })
   const dpr = Math.min(window.devicePixelRatio || 1, 1.75)
   renderer.setPixelRatio(dpr)
@@ -84,6 +90,7 @@ export function createPaperGalleryScene(host: HTMLElement, images: readonly stri
       transparent: true, side: THREE.DoubleSide, depthWrite: false,
       uniforms: {
         uMap: { value: null }, uSize: { value: new THREE.Vector2() },
+        uTime: { value: 0 }, uSilkStrength: { value: index === null ? 0.15 : 0.0 },
         uOpacity: { value: 0 }, uBrightness: { value: 1 }, uRimBrightness: { value: 1 }, uClarity: { value: 0 }, uMaskPass: { value: 0 }, uBend: { value: 15 }, uFlutter: { value: 0 }, uSeed: { value: seed },
       },
     })
@@ -126,6 +133,11 @@ export function createPaperGalleryScene(host: HTMLElement, images: readonly stri
 
   return {
     resize,
+    updateCaustics() {
+      if (disposed || !renderable) return
+      dirty = true
+      requestPaint()
+    },
     paint(phase: number, flutter = 0, scales: readonly number[] = Array(8).fill(1), selected: number | null = null, idleTime = 0, focus?: PaperFocus | null, emphasis?: PaperEmphasis) {
       if (disposed || !renderable) return false
       const ready = papers.every(p => p.ready()) && host.dataset.failed !== 'true'
@@ -146,6 +158,7 @@ export function createPaperGalleryScene(host: HTMLElement, images: readonly stri
         group.rotation.set(pose.rotateX, pose.rotateY, pose.rotateZ)
         group.scale.setScalar(pose.scale)
         group.visible = pose.opacity > 0.001 && paper.ready()
+        material.uniforms.uTime.value = idleTime
         material.uniforms.uOpacity.value = pose.opacity
         material.uniforms.uBrightness.value = pose.brightness
         material.uniforms.uRimBrightness.value = pose.rimBrightness

@@ -1,9 +1,9 @@
 /** A bounded, persistent displacement field. It never changes image opacity or color. */
 const width = 128
 const height = 80
-const lifetime = 1900
-const radius = .10
-export const POINTER_TRAIL_DISPLACEMENT = .038
+const lifetime = 2200
+const radius = .125
+export const POINTER_TRAIL_DISPLACEMENT = .056
 const fade = (age: number) => Math.max(0, 1 - Math.max(0, age) / lifetime) ** .8
 
 export function createPointerTrail() {

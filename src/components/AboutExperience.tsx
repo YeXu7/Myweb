@@ -4,7 +4,7 @@ import { aboutDeckScrollState, aboutIntroLetterDelay, aboutPointerTilt } from '.
 import { aboutEntryScreens } from '../garden/aboutJourney'
 import { cardGlintQuery, trackCardGlint } from '../garden/cardGlint'
 import { aboutCardCovers } from '../garden/aboutCardCovers'
-import { observeWaterCaustics, waterCausticsWidth, waterCausticsHeight } from '../garden/waterCaustics'
+import { observeSilkLight } from '../garden/silkLight'
 import tencentLogo from '../assets/about/tencent.png'
 import '../styles/contact-font.css'
 import '../styles/card-glint.css'
@@ -119,19 +119,18 @@ function DeckCard({ cover, front, expanded, stacked, canHover, onActivate, onHov
   const slotRef = useRef<HTMLDivElement>(null)
   const frontCaustics = useRef<HTMLCanvasElement>(null)
   const backCaustics = useRef<HTMLCanvasElement>(null)
+  const [stackedBack, setStackedBack] = useState(false)
+  const back = stacked ? stackedBack : expanded
   // Stacked cards each have their own visible face, with no rear card.
   const hasCaustics = front || stacked
   useLayoutEffect(() => {
     const slot = slotRef.current
     const shell = slot?.closest<HTMLElement>('.site-shell')
-    if (slot && shell && frontCaustics.current && backCaustics.current) {
-      return observeWaterCaustics(slot, shell, frontCaustics.current, backCaustics.current)
-    }
-  }, [hasCaustics])
+    const canvas = back ? backCaustics.current : frontCaustics.current
+    if (hasCaustics && slot && shell && canvas) return observeSilkLight(canvas, { target: slot, root: shell })
+  }, [hasCaustics, back])
 
   const pointer = useRef<{ x: number; y: number } | null>(null)
-  const [stackedBack, setStackedBack] = useState(false)
-  const back = stacked ? stackedBack : expanded
   const backId = `about-${cover.id}-details`
   const action = !stacked && !front ? '置于前排' : back ? '返回封面' : '查看详情'
 
@@ -188,7 +187,7 @@ function DeckCard({ cover, front, expanded, stacked, canHover, onActivate, onHov
       <div className="about-deck-perspective">
         <div className="about-deck-card">
           <div className="about-deck-face about-deck-face--front card-glint-host" aria-hidden={back} inert={back}>
-            {hasCaustics && <canvas ref={frontCaustics} className="about-deck-caustics" width={waterCausticsWidth} height={waterCausticsHeight} aria-hidden="true" />}
+            {hasCaustics && <canvas ref={frontCaustics} className="about-deck-caustics" width={1} height={1} aria-hidden="true" />}
             <div className="card-glint" aria-hidden="true" />
             <div className="about-deck-chrome" aria-hidden="true" lang="en">
               <span className="about-deck-chrome__number">{cover.number}</span>
@@ -203,7 +202,7 @@ function DeckCard({ cover, front, expanded, stacked, canHover, onActivate, onHov
             </div>
           </div>
           <div id={backId} className="about-deck-face about-deck-face--back card-glint-host" aria-hidden={!back} inert={!back}>
-            {hasCaustics && <canvas ref={backCaustics} className="about-deck-caustics" width={waterCausticsWidth} height={waterCausticsHeight} aria-hidden="true" />}
+            {hasCaustics && <canvas ref={backCaustics} className="about-deck-caustics" width={1} height={1} aria-hidden="true" />}
             <div className="card-glint" aria-hidden="true" />
             <div className="about-deck-details">{children}</div>
           </div>
@@ -227,7 +226,10 @@ function DeckCard({ cover, front, expanded, stacked, canHover, onActivate, onHov
 }
 
 const aboutTitle = 'About Me'
-const aboutIntroLines = ['Let me share a brief intro to my', 'previous work and skills']
+const aboutIntroLines = [
+  "Here's a brief introduction to my work experience",
+  'and key capabilities over the past 3 years.',
+]
 const aboutIntroLabel = aboutIntroLines.join(' ')
 const titleLetterCount = aboutTitle.replaceAll(' ', '').length
 const bodyLetterCount = aboutIntroLines.join('').replaceAll(' ', '').length

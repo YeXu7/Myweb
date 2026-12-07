@@ -192,9 +192,6 @@ export function createGardenScene(container: HTMLElement, canopyHost?: HTMLEleme
     const uvY = normalized.y * 0.5 + 0.5
     uniforms.uPointerTarget.value.set(uvX, uvY)
 
-    // 左侧文字 / 导航 / 底部信息区进入 quiet mode：不触发强磁场扭曲
-    const inQuietZone = uvX < 0.46 && uvY > 0.16 && uvY < 0.84
-
     const now = performance.now()
     uniforms.uVelocity.value = calculatePointerVelocity(
       previousPointer.x,
@@ -205,7 +202,7 @@ export function createGardenScene(container: HTMLElement, canopyHost?: HTMLEleme
     )
     previousPointer = { x: clientX, y: clientY }
     previousTime = now
-    pointerActive = active && !inQuietZone && !isCoarsePointer
+    pointerActive = active && !isCoarsePointer
     if (pointerActive && !reducedMotion && !document.hidden) trail.move(uvX, uvY, now)
     else trail.breakPath()
     if (reducedMotion) renderStaticFrame()

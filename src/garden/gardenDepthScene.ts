@@ -2,12 +2,12 @@ import * as THREE from 'three'
 import { depthAssets, gardenCanopyLayout, gardenDepthCamera, gardenDepthLayout, gardenLightDepth } from './gardenDepthLayout'
 import { applyGardenScroll, pixelsToWorld, viewportStrength, type DepthPointer, type DepthProgress } from './gardenDepthMotion'
 
-const spritePad = 1.24
+const spritePad = 1.28 // Preserve the transparent margin for the wider warp and shadow taps.
 const breezeFrequency = .67
 const canopyBleed = .055
 const canopyEdgeExtension = .20
 const lightOverscan = 2
-const warpLimit = 0.035
+const warpLimit = 0.055
 
 type WaterUniforms = {
   uTime: THREE.IUniform<number>
@@ -80,16 +80,16 @@ const flowerFragmentShader = `
     float crossWave = cos(uv.x * 12.0 - uv.y * 6.0 - uTime * 0.27) * 0.0052;
     float driftWave = sin((uv.x + uv.y) * 8.0 + uTime * 0.17) * 0.0044;
     vec2 waterDrift = vec2(slowWave + crossWave, crossWave * 0.72 + driftWave) * mix(0.5, 1.0, sideWeight);
-    float safe = mix(0.20, 1.0, smoothstep(0.40, 1.20, length((uv - vec2(0.25, 0.50)) / vec2(0.40, 0.30))));
+    float safe = mix(0.85, 1.0, smoothstep(0.40, 1.20, length((uv - vec2(0.25, 0.50)) / vec2(0.40, 0.30))));
     float aspect = max(uResolution.x, 1.0) / max(uResolution.y, 1.0);
     vec2 pointerDelta = (uv - uPointer) * vec2(aspect, 1.0);
     float distanceToPointer = length(pointerDelta);
     float field = 1.0 - smoothstep(0.016, 0.108, distanceToPointer);
     vec2 direction = pointerDelta + vec2(0.0001);
     direction /= max(length(direction), 0.0001);
-    vec2 warp = direction * (-0.013 * field * uPointerPower * safe);
+    vec2 warp = direction * (-0.020 * field * uPointerPower * safe);
     warp += waterDrift * field * 0.6;
-    warp += (uPointerTarget - uPointer) * (field * 0.03 * safe);
+    warp += (uPointerTarget - uPointer) * (field * 0.045 * safe);
     if (uTrailDisplacement > 0.0) {
       vec2 trailWarp = (texture2D(uTrailField, uv).rg * 255.0 - 128.0) / 127.0;
       float protection = mix(1.0, smoothstep(0.06, 0.15, distanceToPointer), uPointerPower);
